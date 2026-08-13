@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Cipher Vault — Encryption &amp; Hashing Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#05070d;
+    --panel:#0c1120;
+    --panel-2:#101832;
+    --line:#1c2740;
+    --text:#e9edf7;
+    --muted:#7c8aad;
+    --cyan:#00e5ff;
+    --cyan-dim:#0a7a8c;
+    --magenta:#ff2e6e;
+    --magenta-dim:#8c1642;
+    --gold:#ffd60a;
+    --ok:#38f2a3;
+    --font-display:'Orbitron', sans-serif;
+    --font-body:'Rajdhani', sans-serif;
+    --font-mono:'Fira Code', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; scroll-behavior:auto !important;}
+  }
+
+  body{
+    margin:0;
+    background:var(--void);
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:17px;
+    line-height:1.5;
+    overflow-x:hidden;
+  }
+
+  a{color:inherit;}
+
+  ::selection{background:var(--cyan); color:#00131a;}
+
+  :focus-visible{
+    outline:2px solid var(--gold);
+    outline-offset:3px;
+  }
+
+  /* ---------- background texture ---------- */
+  .grid-veil{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.045) 1px, transparent 1px);
+    background-size:42px 42px;
+    mask-image:radial-gradient(ellipse at 50% 0%, black 0%, transparent 75%);
+  }
+
+  /* ---------- header ---------- */
+  header{
+    position:relative; z-index:5;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:20px;
+    padding:18px 5vw;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(12,17,32,0.9), rgba(12,17,32,0.55));
+    backdrop-filter:blur(8px);
+    flex-wrap:wrap;
+  }
+  .brand{display:flex; align-items:center; gap:14px;}
+  .brand img{height:44px; border-radius:4px; box-shadow:0 0 0 1px var(--line);}
+  .brand .college-name{font-family:var(--font-display); font-size:0.72rem; letter-spacing:0.12em; color:var(--muted); text-transform:uppercase;}
+  .brand .college-name b{color:var(--text); display:block; font-size:0.86rem; letter-spacing:0.06em;}
+
+  .student-badge{
+    font-family:var(--font-mono);
+    font-size:0.8rem;
+    color:var(--cyan);
+    border:1px solid var(--cyan-dim);
+    padding:8px 14px;
+    border-radius:6px;
+    background:rgba(0,229,255,0.05);
+    text-align:right;
+    line-height:1.4;
+  }
+  .student-badge span{display:block; color:var(--muted); font-size:0.68rem; letter-spacing:0.08em; text-transform:uppercase;}
+
+  /* ---------- sticky sub-nav ---------- */
+  .subnav{
+    position:sticky; top:0; z-index:20;
+    display:flex; gap:6px; justify-content:center;
+    padding:10px 6vw; background:rgba(5,7,13,0.82); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .subnav a{
+    font-family:var(--font-mono); font-size:0.75rem; letter-spacing:0.1em; text-transform:uppercase;
+    color:var(--muted); text-decoration:none; padding:7px 16px; border-radius:999px;
+    border:1px solid transparent; transition:color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+  }
+  .subnav a:hover{ color:var(--text); border-color:var(--line); }
+  .subnav a.active.enc{ color:var(--cyan); border-color:var(--cyan-dim); background:rgba(0,229,255,0.06); }
+  .subnav a.active.hash{ color:var(--magenta); border-color:var(--magenta-dim); background:rgba(255,46,110,0.06); }
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative;
+    min-height:78vh;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    padding:60px 6vw 80px;
+    overflow:hidden;
+  }
+  #matrix{position:absolute; inset:0; z-index:0; opacity:0.5;}
+  .hero-inner{position:relative; z-index:2; max-width:900px;}
+
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:0.82rem;
+    letter-spacing:0.35em;
+    color:var(--gold);
+    text-transform:uppercase;
+    margin-bottom:22px;
+    display:inline-block;
+    border:1px solid rgba(255,214,10,0.35);
+    padding:6px 16px;
+    border-radius:999px;
+    background:rgba(255,214,10,0.06);
+  }
+
+  h1.title{
+    font-family:var(--font-display);
+    font-weight:900;
+    font-size:clamp(2.6rem, 7vw, 5.6rem);
+    letter-spacing:0.02em;
+    margin:0 0 18px;
+    line-height:1.02;
+    background:linear-gradient(120deg, #ffffff 10%, var(--cyan) 45%, var(--magenta) 75%, #ffffff 100%);
+    background-size:300% auto;
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    animation:sheen 7s linear infinite, flicker 6s ease-in-out infinite;
+    text-shadow:0 0 55px rgba(0,229,255,0.25);
+  }
+  @keyframes sheen{ to{ background-position:300% center; } }
+  @keyframes flicker{
+    0%,92%,100%{ opacity:1; filter:none; }
+    93%{ opacity:0.7; }
+    94%{ opacity:1; }
+    95%{ opacity:0.55; filter:blur(0.4px);}
+    96%{ opacity:1; filter:none;}
+  }
+
+  .subtitle{
+    font-size:1.15rem;
+    color:var(--muted);
+    max-width:640px;
+    margin:0 auto 34px;
+    font-weight:500;
+  }
+  .subtitle b{color:var(--text);}
+
+  .hero-tags{display:flex; gap:12px; justify-content:center; flex-wrap:wrap;}
+  .hero-tags span{
+    font-family:var(--font-mono); font-size:0.75rem;
+    border:1px solid var(--line); border-radius:6px;
+    padding:7px 12px; color:var(--muted);
+    background:rgba(255,255,255,0.02);
+  }
+  .hero-tags span b{color:var(--ok);}
+
+  /* ---------- section shell ---------- */
+  .section{
+    position:relative; z-index:2;
+    padding:70px 6vw 40px;
+    max-width:1280px;
+    margin:0 auto;
+  }
+  .section-head{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    gap:20px; flex-wrap:wrap;
+    margin-bottom:38px;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--line);
+  }
+  .section-head h2{
+    font-family:var(--font-display);
+    font-size:clamp(1.5rem,3vw,2.3rem);
+    margin:0 0 6px;
+    letter-spacing:0.02em;
+  }
+  .section-head p{margin:0; color:var(--muted); max-width:520px; font-size:0.98rem;}
+  .section.encryption .section-head h2{color:var(--cyan);}
+  .section.hashing .section-head h2{color:var(--magenta);}
+  .section-tag{
+    font-family:var(--font-mono); font-size:0.78rem; letter-spacing:0.15em;
+    color:var(--void); text-transform:uppercase; padding:6px 14px; border-radius:999px;
+    white-space:nowrap; font-weight:600;
+  }
+  .section.encryption .section-tag{background:var(--cyan);}
+  .section.hashing .section-tag{background:var(--magenta);}
+
+  .card-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));
+    gap:28px;
+    perspective:1400px;
+  }
+
+  /* ---------- tool card (3D + movie-logo) ---------- */
+  .tool-card{
+    position:relative;
+    background:linear-gradient(160deg, var(--panel), var(--panel-2));
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:26px 24px 24px;
+    transform-style:preserve-3d;
+    transition:transform 0.12s ease-out, box-shadow 0.35s ease, border-color 0.35s ease;
+    will-change:transform;
+    --mx:50%; --my:50%;
+  }
+  .tool-card::before{
+    content:"";
+    position:absolute; inset:0; border-radius:16px; z-index:0; pointer-events:none;
+    background:radial-gradient(320px circle at var(--mx) var(--my), rgba(255,255,255,0.08), transparent 55%);
+    opacity:0; transition:opacity 0.3s ease;
+  }
+  .tool-card:hover::before{opacity:1;}
+  .tool-card > *{position:relative; z-index:1;}
+
+  .encryption .tool-card:hover{
+    border-color:var(--cyan);
+    box-shadow:0 22px 55px -20px rgba(0,229,255,0.45), 0 0 0 1px rgba(0,229,255,0.25) inset;
+  }
+  .hashing .tool-card:hover{
+    border-color:var(--magenta);
+    box-shadow:0 22px 55px -20px rgba(255,46,110,0.45), 0 0 0 1px rgba(255,46,110,0.25) inset;
+  }
+
+  .tool-tag{
+    font-family:var(--font-mono); font-size:0.7rem; letter-spacing:0.15em;
+    color:var(--muted); text-transform:uppercase; margin-bottom:10px; display:block;
+  }
+
+  .tool-logo{
+    font-family:var(--font-display);
+    font-weight:800;
+    font-size:1.15rem;
+    letter-spacing:0.08em;
+    margin:0 0 4px;
+    line-height:1.08;
+    text-align:center;
+    transition:letter-spacing 0.35s ease, text-shadow 0.35s ease;
+  }
+  .encryption .tool-logo{
+    color:var(--cyan);
+    text-shadow:0 0 14px rgba(0,229,255,0.35);
+  }
+  .hashing .tool-logo{
+    color:var(--magenta);
+    text-shadow:0 0 14px rgba(255,46,110,0.35);
+  }
+  .tool-card:hover .tool-logo{ letter-spacing:0.12em; }
+
+  /* ---------- animated 3D icon logo (emblem, not text) ---------- */
+  .logo3d{
+    position:relative;
+    width:104px; height:104px;
+    margin:0 auto 14px;
+    perspective:480px;
+  }
+  .logo3d::after{
+    content:"";
+    position:absolute; left:50%; top:50%; width:120px; height:120px;
+    transform:translate(-50%,-50%);
+    border-radius:50%;
+    background:radial-gradient(circle, var(--glow-color, var(--cyan)) 0%, transparent 68%);
+    opacity:0.28;
+    filter:blur(6px);
+    animation:glowPulse 3.2s ease-in-out infinite;
+    z-index:0;
+  }
+  .encryption .logo3d{ --glow-color:var(--cyan); }
+  .hashing .logo3d{ --glow-color:var(--magenta); }
+  @keyframes glowPulse{
+    0%,100%{ opacity:0.2; transform:translate(-50%,-50%) scale(0.92); }
+    50%{ opacity:0.42; transform:translate(-50%,-50%) scale(1.06); }
+  }
+
+  .logo3d-stage{
+    position:relative; z-index:1;
+    width:100%; height:100%;
+    transform-style:preserve-3d;
+    animation:tumble3d 11s linear infinite;
+    color:var(--glow-color, var(--cyan));
+  }
+  .tool-card:hover .logo3d-stage{ animation-duration:2.6s; }
+
+  @keyframes tumble3d{
+    0%{   transform:rotateY(0deg)   rotateX(0deg); }
+    25%{  transform:rotateY(90deg)  rotateX(10deg); }
+    50%{  transform:rotateY(180deg) rotateX(0deg); }
+    75%{  transform:rotateY(270deg) rotateX(-10deg); }
+    100%{ transform:rotateY(360deg) rotateX(0deg); }
+  }
+
+  .logo3d-layer{
+    position:absolute; inset:0;
+    backface-visibility:visible;
+  }
+  .logo3d-layer svg{ width:100%; height:100%; display:block; }
+  .logo3d-layer.is-front svg{
+    filter:drop-shadow(0 0 10px var(--glow-color, var(--cyan)));
+  }
+
+  .tool-real-name{
+    font-size:0.85rem; color:var(--muted); font-weight:600;
+    margin-bottom:14px; font-family:var(--font-mono);
+  }
+  .tool-desc{font-size:0.88rem; color:var(--muted); margin-bottom:18px; min-height:44px;}
+  .tool-desc b{color:var(--text);}
+
+  label{display:block; font-size:0.72rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin:12px 0 6px;}
+  input[type="text"], input[type="password"], textarea{
+    width:100%; background:#070a14; border:1px solid var(--line); border-radius:8px;
+    color:var(--text); font-family:var(--font-mono); font-size:0.88rem;
+    padding:10px 12px; transition:border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  textarea{resize:vertical; min-height:52px;}
+  .encryption input:focus, .encryption textarea:focus{border-color:var(--cyan); box-shadow:0 0 0 3px rgba(0,229,255,0.15);}
+  .hashing input:focus, .hashing textarea:focus{border-color:var(--magenta); box-shadow:0 0 0 3px rgba(255,46,110,0.15);}
+
+  .btn-row{display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;}
+  button{
+    font-family:var(--font-body); font-weight:700; font-size:0.85rem;
+    letter-spacing:0.04em; text-transform:uppercase;
+    border-radius:8px; padding:10px 16px; cursor:pointer;
+    border:1px solid var(--line); background:transparent; color:var(--text);
+    transition:transform 0.15s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+  }
+  button:hover{transform:translateY(-2px);}
+  button:active{transform:translateY(0);}
+
+  .encryption .btn-primary{background:var(--cyan); border-color:var(--cyan); color:#00151a;}
+  .encryption .btn-primary:hover{background:#39f0ff; box-shadow:0 8px 22px -6px rgba(0,229,255,0.6);}
+  .encryption .btn-ghost:hover{border-color:var(--cyan); color:var(--cyan); box-shadow:0 8px 22px -8px rgba(0,229,255,0.4);}
+
+  .hashing .btn-primary{background:var(--magenta); border-color:var(--magenta); color:#1a0008;}
+  .hashing .btn-primary:hover{background:#ff5c8d; box-shadow:0 8px 22px -6px rgba(255,46,110,0.6);}
+  .hashing .btn-ghost:hover{border-color:var(--magenta); color:var(--magenta); box-shadow:0 8px 22px -8px rgba(255,46,110,0.4);}
+
+  .btn-copy{margin-left:auto; font-size:0.72rem; padding:8px 12px;}
+
+  .output-box{
+    margin-top:16px; background:#050810; border:1px dashed var(--line); border-radius:8px;
+    padding:12px; font-family:var(--font-mono); font-size:0.82rem; word-break:break-all;
+    min-height:46px; color:var(--ok); transition:border-color 0.3s ease;
+  }
+  .output-box.empty{color:var(--muted);}
+  .meta-row{display:flex; justify-content:space-between; gap:10px; margin-top:8px; font-size:0.7rem; color:var(--muted); font-family:var(--font-mono); flex-wrap:wrap;}
+
+  /* ---------- top accent bar per card ---------- */
+  .tool-card{overflow:hidden;}
+  .tool-card::after{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:3px;
+    background:linear-gradient(90deg, transparent, var(--glow-color, var(--cyan)), transparent);
+    opacity:0.55; z-index:2;
+    transform:scaleX(0.4); transition:transform 0.4s ease, opacity 0.4s ease;
+  }
+  .tool-card:hover::after{ transform:scaleX(1); opacity:1; }
+
+  /* ---------- How It Works accordion ---------- */
+  .btn-how{
+    width:100%; margin-top:18px;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    background:rgba(255,255,255,0.02);
+    border:1px dashed var(--line);
+    color:var(--muted);
+    font-family:var(--font-mono);
+    letter-spacing:0.08em;
+    padding:10px 14px;
+  }
+  .encryption .btn-how:hover{ color:var(--cyan); border-color:var(--cyan); border-style:solid; background:rgba(0,229,255,0.06); box-shadow:0 8px 20px -10px rgba(0,229,255,0.5); }
+  .hashing .btn-how:hover{ color:var(--magenta); border-color:var(--magenta); border-style:solid; background:rgba(255,46,110,0.06); box-shadow:0 8px 20px -10px rgba(255,46,110,0.5); }
+  .btn-how .chevron{
+    display:inline-block; width:9px; height:9px;
+    border-right:2px solid currentColor; border-bottom:2px solid currentColor;
+    transform:rotate(45deg); transition:transform 0.35s ease; margin-top:-3px;
+  }
+  .btn-how[aria-expanded="true"] .chevron{ transform:rotate(-135deg); margin-top:3px; }
+
+  .how-wrap{
+    display:grid; grid-template-rows:0fr;
+    transition:grid-template-rows 0.45s cubic-bezier(0.4,0,0.2,1);
+  }
+  .how-wrap.open{ grid-template-rows:1fr; }
+  .how-inner{ overflow:hidden; min-height:0; }
+  .how-content{
+    padding-top:20px; margin-top:16px; border-top:1px solid var(--line);
+  }
+  .how-content h4{
+    font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.15em; text-transform:uppercase;
+    color:var(--muted); margin:0 0 16px;
+  }
+  .how-steps{ list-style:none; margin:0; padding:0; position:relative; }
+  .how-steps li{
+    position:relative; padding:0 0 20px 34px; font-size:0.86rem; color:var(--text);
+    opacity:0.92;
+  }
+  .how-steps li:last-child{ padding-bottom:0; }
+  .how-steps li::before{
+    content:attr(data-n);
+    position:absolute; left:0; top:0;
+    width:22px; height:22px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-mono); font-size:0.66rem; font-weight:700;
+    background:var(--panel); border:1.5px solid var(--glow-color, var(--cyan)); color:var(--glow-color, var(--cyan));
+    z-index:1;
+  }
+  .how-steps li::after{
+    content:""; position:absolute; left:10.5px; top:22px; bottom:0;
+    width:1px; background:var(--line);
+  }
+  .how-steps li:last-child::after{ display:none; }
+  .how-steps li b{color:var(--glow-color, var(--cyan)); font-weight:700;}
+  .encryption .how-steps li::before{ border-color:var(--cyan); color:var(--cyan); }
+  .hashing .how-steps li::before{ border-color:var(--magenta); color:var(--magenta); }
+  .encryption .how-steps li b{ color:var(--cyan); }
+  .hashing .how-steps li b{ color:var(--magenta); }
+
+  /* ---------- footer ---------- */
+  footer{
+    position:relative; z-index:2;
+    text-align:center; padding:50px 6vw 60px; color:var(--muted); font-size:0.85rem;
+    border-top:1px solid var(--line); margin-top:40px;
+  }
+  footer .foot-brand{font-family:var(--font-display); color:var(--text); letter-spacing:0.08em; margin-bottom:8px;}
+  footer .foot-name{color:var(--gold); font-weight:600;}
+
+  @media (max-width:640px){
+    .student-badge{text-align:left;}
+    .tool-card{transform:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="grid-veil"></div>
+
+<header>
+  <div class="brand">
+    <img src="data:image/png;base64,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" alt="Amrita Vishwa Vidyapeetham logo">
+    <div class="college-name">Deemed to be University<b>Amrita Vishwa Vidyapeetham</b></div>
+  </div>
+  <div class="student-badge">
+    <span>Cyber Security Essentials · Assignment 1</span>
+    Sonu Pandit
+  </div>
+</header>
+
+<nav class="subnav" id="subnav">
+  <a href="#encryption" class="enc">Encryption Arsenal</a>
+  <a href="#hashing" class="hash">Hashing Chamber</a>
+</nav>
+
+<section class="hero">
+  <canvas id="matrix"></canvas>
+  <div class="hero-inner">
+    <span class="eyebrow">Live In-Browser Demonstration</span>
+    <h1 class="title">THE CIPHER VAULT</h1>
+    <p class="subtitle">Five algorithms, one page. Type a message below and watch <b>encryption</b> scramble it beyond recognition, and <b>hashing</b> fingerprint it into an irreversible digest — all computed live in your browser, nothing leaves this page.</p>
+    <div class="hero-tags">
+      <span>ENCRYPTION MODULES: <b>03</b></span>
+      <span>HASHING MODULES: <b>02</b></span>
+      <span>ENGINE: <b>Client-side JavaScript</b></span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ENCRYPTION ================= -->
+<section class="section encryption" id="encryption">
+  <div class="section-head">
+    <div>
+      <h2>Encryption Arsenal</h2>
+      <p>Reversible transformations — scramble a message with a key, then restore it with the same key.</p>
+    </div>
+    <span class="section-tag">Two-way · Reversible</span>
+  </div>
+
+  <div class="card-grid">
+
+    <!-- Caesar -->
+    <div class="tool-card">
+      <span class="tool-tag">Module 01 / Classical Substitution</span>
+      <div class="logo3d" data-icon="dial"></div>
+      <h3 class="tool-logo">SHIFTFALL</h3>
+      <div class="tool-real-name">— Caesar Cipher —</div>
+      <p class="tool-desc">Every letter is shifted a fixed number of places down the alphabet. <b>Key:</b> a single number (0–25).</p>
+
+      <label for="c1-text">Message</label>
+      <textarea id="c1-text" placeholder="Type something secret...">ATTACK AT DAWN</textarea>
+      <label for="c1-key">Shift Key</label>
+      <input type="text" id="c1-key" value="7" inputmode="numeric">
+      <div class="btn-row">
+        <button class="btn-primary" onclick="runCaesar('enc')">Encrypt</button>
+        <button class="btn-ghost" onclick="runCaesar('dec')">Decrypt</button>
+        <button class="btn-ghost btn-copy" onclick="copyOut('c1-out')">Copy</button>
+      </div>
+      <div class="output-box empty" id="c1-out">Output will appear here…</div>
+      <div class="meta-row"><span>Type: Substitution</span><span>Strength: Educational only</span></div>
+
+      <button class="btn-how" aria-expanded="false" onclick="toggleHow(this)">How It Works <span class="chevron"></span></button>
+      <div class="how-wrap"><div class="how-inner"><div class="how-content">
+        <h4>Step-by-step process</h4>
+        <ol class="how-steps">
+          <li data-n="1">Take each letter of the message in turn, left to right.</li>
+          <li data-n="2">Find its position in the alphabet — <b>A</b>=0, <b>B</b>=1, … <b>Z</b>=25.</li>
+          <li data-n="3">Add the shift key to that position, wrapping back to <b>A</b> after <b>Z</b>.</li>
+          <li data-n="4">Convert the new position back into a letter.</li>
+          <li data-n="5">Spaces, numbers and punctuation are left untouched. Decrypting just runs the same shift backwards.</li>
+        </ol>
+      </div></div></div>
+    </div>
+
+    <!-- Vigenere -->
+    <div class="tool-card">
+      <span class="tool-tag">Module 02 / Polyalphabetic Substitution</span>
+      <div class="logo3d" data-icon="key"></div>
+      <h3 class="tool-logo">POLYCRYPT</h3>
+      <div class="tool-real-name">— Vigenère Cipher —</div>
+      <p class="tool-desc">Repeats a keyword to shift each letter by a different amount. <b>Key:</b> a word.</p>
+
+      <label for="c2-text">Message</label>
+      <textarea id="c2-text" placeholder="Type something secret...">MEET ME AT MIDNIGHT</textarea>
+      <label for="c2-key">Keyword</label>
+      <input type="text" id="c2-key" value="AMRITA">
+      <div class="btn-row">
+        <button class="btn-primary" onclick="runVigenere('enc')">Encrypt</button>
+        <button class="btn-ghost" onclick="runVigenere('dec')">Decrypt</button>
+        <button class="btn-ghost btn-copy" onclick="copyOut('c2-out')">Copy</button>
+      </div>
+      <div class="output-box empty" id="c2-out">Output will appear here…</div>
+      <div class="meta-row"><span>Type: Polyalphabetic</span><span>Strength: Educational only</span></div>
+
+      <button class="btn-how" aria-expanded="false" onclick="toggleHow(this)">How It Works <span class="chevron"></span></button>
+      <div class="how-wrap"><div class="how-inner"><div class="how-content">
+        <h4>Step-by-step process</h4>
+        <ol class="how-steps">
+          <li data-n="1">The keyword is repeated end-to-end until it's as long as the message.</li>
+          <li data-n="2">Each keyword letter is converted to a shift value — <b>A</b>=0 … <b>Z</b>=25.</li>
+          <li data-n="3">Every message letter is shifted by the value of the keyword letter lined up beneath it.</li>
+          <li data-n="4">Because the shift changes letter by letter, the same plaintext letter can encrypt differently each time — defeating simple frequency analysis.</li>
+          <li data-n="5">Decryption repeats the process with the shifts subtracted instead of added.</li>
+        </ol>
+      </div></div></div>
+    </div>
+
+    <!-- AES -->
+    <div class="tool-card">
+      <span class="tool-tag">Module 03 / Modern Symmetric Encryption</span>
+      <div class="logo3d" data-icon="lock"></div>
+      <h3 class="tool-logo">IRONVAULT-256</h3>
+      <div class="tool-real-name">— AES-256-GCM (Web Crypto API) —</div>
+      <p class="tool-desc">Real, industry-standard encryption. The key is derived from your passphrase using PBKDF2. <b>Key:</b> any passphrase.</p>
+
+      <label for="c3-text">Message</label>
+      <textarea id="c3-text" placeholder="Type something secret...">Top secret assignment submission.</textarea>
+      <label for="c3-key">Passphrase</label>
+      <input type="text" id="c3-key" value="amrita@2026">
+      <div class="btn-row">
+        <button class="btn-primary" onclick="runAES('enc')">Encrypt</button>
+        <button class="btn-ghost" onclick="runAES('dec')">Decrypt</button>
+        <button class="btn-ghost btn-copy" onclick="copyOut('c3-out')">Copy</button>
+      </div>
+      <div class="output-box empty" id="c3-out">Output will appear here…</div>
+      <div class="meta-row"><span>Type: Symmetric (AEAD)</span><span>Strength: Cryptographically strong</span></div>
+
+      <button class="btn-how" aria-expanded="false" onclick="toggleHow(this)">How It Works <span class="chevron"></span></button>
+      <div class="how-wrap"><div class="how-inner"><div class="how-content">
+        <h4>Step-by-step process</h4>
+        <ol class="how-steps">
+          <li data-n="1">A random 16-byte <b>salt</b> is generated so the same passphrase never produces the same key twice.</li>
+          <li data-n="2">The passphrase + salt are stretched through <b>PBKDF2</b> (150,000 rounds) into a 256-bit AES key.</li>
+          <li data-n="3">A random 12-byte <b>IV</b> (nonce) is generated for this specific message.</li>
+          <li data-n="4"><b>AES-GCM</b> encrypts the plaintext and produces an authentication tag that detects any tampering.</li>
+          <li data-n="5">Salt + IV + ciphertext are bundled and Base64-encoded. Decryption reverses every step and fails loudly if the tag doesn't match.</li>
+        </ol>
+      </div></div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ================= HASHING ================= -->
+<section class="section hashing" id="hashing">
+  <div class="section-head">
+    <div>
+      <h2>Hashing Chamber</h2>
+      <p>One-way fingerprints — the same input always produces the same digest, but the digest can never be reversed back to the input.</p>
+    </div>
+    <span class="section-tag">One-way · Irreversible</span>
+  </div>
+
+  <div class="card-grid">
+
+    <!-- SHA-256 -->
+    <div class="tool-card">
+      <span class="tool-tag">Module 04 / Secure Hash Algorithm</span>
+      <div class="logo3d" data-icon="shield"></div>
+      <h3 class="tool-logo">GUARDIAN-256</h3>
+      <div class="tool-real-name">— SHA-256 (Web Crypto API) —</div>
+      <p class="tool-desc">Produces a 256-bit (64 hex character) digest. Used in TLS, blockchains, and digital signatures.</p>
+
+      <label for="h1-text">Input Text</label>
+      <textarea id="h1-text" placeholder="Type something to fingerprint...">Sonu Pandit</textarea>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="runSHA256()">Generate Hash</button>
+        <button class="btn-ghost btn-copy" onclick="copyOut('h1-out')">Copy</button>
+      </div>
+      <div class="output-box empty" id="h1-out">Digest will appear here…</div>
+      <div class="meta-row"><span>Output: 256-bit</span><span>Collision resistance: High</span></div>
+
+      <button class="btn-how" aria-expanded="false" onclick="toggleHow(this)">How It Works <span class="chevron"></span></button>
+      <div class="how-wrap"><div class="how-inner"><div class="how-content">
+        <h4>Step-by-step process</h4>
+        <ol class="how-steps">
+          <li data-n="1">The message is padded so its length is a multiple of 512 bits.</li>
+          <li data-n="2">It's split into 512-bit blocks and processed one at a time.</li>
+          <li data-n="3">Each block runs through 64 rounds of bitwise rotations, XORs and modular additions.</li>
+          <li data-n="4">The running hash state is updated after every block, carrying forward into the next.</li>
+          <li data-n="5">The final state is output as a 256-bit (64 hex character) digest. Flip a single input bit and the entire digest changes.</li>
+        </ol>
+      </div></div></div>
+    </div>
+
+    <!-- MD5 -->
+    <div class="tool-card">
+      <span class="tool-tag">Module 05 / Message Digest Algorithm</span>
+      <div class="logo3d" data-icon="print"></div>
+      <h3 class="tool-logo">ECHOPRINT</h3>
+      <div class="tool-real-name">— MD5 —</div>
+      <p class="tool-desc">Produces a 128-bit (32 hex character) digest. Fast, but cryptographically broken — shown here for comparison only.</p>
+
+      <label for="h2-text">Input Text</label>
+      <textarea id="h2-text" placeholder="Type something to fingerprint...">Sonu Pandit</textarea>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="runMD5()">Generate Hash</button>
+        <button class="btn-ghost btn-copy" onclick="copyOut('h2-out')">Copy</button>
+      </div>
+      <div class="output-box empty" id="h2-out">Digest will appear here…</div>
+      <div class="meta-row"><span>Output: 128-bit</span><span>Collision resistance: Broken (legacy)</span></div>
+
+      <button class="btn-how" aria-expanded="false" onclick="toggleHow(this)">How It Works <span class="chevron"></span></button>
+      <div class="how-wrap"><div class="how-inner"><div class="how-content">
+        <h4>Step-by-step process</h4>
+        <ol class="how-steps">
+          <li data-n="1">The message is padded to a multiple of 512 bits, with its original length appended at the end.</li>
+          <li data-n="2">Four 32-bit state variables (<b>A, B, C, D</b>) start at fixed initial values.</li>
+          <li data-n="3">Each 512-bit chunk runs through 4 rounds of 16 operations using nonlinear mixing functions.</li>
+          <li data-n="4">The states are updated chunk by chunk, then concatenated into a 128-bit digest.</li>
+          <li data-n="5">It's fast, but researchers found ways to craft two different inputs with the same digest — which is why MD5 is retired from security use today.</li>
+        </ol>
+      </div></div></div>
+    </div>
+
+  </div>
+</section>
+
+<footer>
+  <div class="foot-brand">THE CIPHER VAULT</div>
+  <div>Cyber Security Essentials — Assignment 1: Encryption &amp; Hashing Techniques</div>
+  <div>Prepared by <span class="foot-name">Sonu Pandit</span> · Amrita Vishwa Vidyapeetham</div>
+</footer>
+
+<script>
+/* ============ animated 3D icon logos (built from SVG, not text) ============ */
+const ICON_SVGS = {
+  dial: `<svg viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="50" cy="50" r="29" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.55"/>
+    <g stroke="currentColor" stroke-width="3" stroke-linecap="round">
+      <line x1="50" y1="9" x2="50" y2="18"/><line x1="50" y1="82" x2="50" y2="91"/>
+      <line x1="9" y1="50" x2="18" y2="50"/><line x1="82" y1="50" x2="91" y2="50"/>
+      <line x1="21" y1="21" x2="27" y2="27"/><line x1="73" y1="73" x2="79" y2="79"/>
+      <line x1="21" y1="79" x2="27" y2="73"/><line x1="73" y1="27" x2="79" y2="21"/>
+    </g>
+    <line x1="50" y1="50" x2="50" y2="21" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="5.5" fill="currentColor"/>
+  </svg>`,
+  key: `<svg viewBox="0 0 100 100">
+    <circle cx="32" cy="50" r="17" fill="none" stroke="currentColor" stroke-width="7"/>
+    <rect x="46" y="45" width="42" height="10" rx="2" fill="currentColor"/>
+    <rect x="66" y="55" width="6" height="12" fill="currentColor"/>
+    <rect x="77" y="55" width="6" height="17" fill="currentColor"/>
+  </svg>`,
+  lock: `<svg viewBox="0 0 100 100">
+    <path d="M32 46 V32 a18 18 0 0 1 36 0 V46" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round"/>
+    <rect x="21" y="46" width="58" height="42" rx="9" fill="currentColor"/>
+    <circle cx="50" cy="64" r="6.2" fill="#05070d"/>
+    <rect x="47" y="66" width="6" height="13" fill="#05070d"/>
+  </svg>`,
+  shield: `<svg viewBox="0 0 100 100">
+    <path d="M50 7 L86 21 V50 C86 73 70 88 50 95 C30 88 14 73 14 50 V21 Z" fill="currentColor"/>
+    <path d="M31 50 L45 65 L73 33" fill="none" stroke="#05070d" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+  print: `<svg viewBox="0 0 100 100">
+    <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
+      <path d="M50 15 a37 37 0 0 1 37 37 v20"/>
+      <path d="M50 24 a28 28 0 0 1 28 28 v22"/>
+      <path d="M50 34 a18 18 0 0 1 18 18 v22"/>
+      <path d="M27 41 a23 23 0 0 1 23 -22"/>
+      <path d="M18 52 a32 32 0 0 1 15 -27"/>
+      <path d="M35 60 v-8 a15 15 0 0 1 30 0 v20"/>
+    </g>
+  </svg>`
+};
+
+function buildLogo3D(el){
+  const shape = el.getAttribute('data-icon');
+  const svg = ICON_SVGS[shape];
+  if(!svg) return;
+  const LAYERS = 12;
+  const stage = document.createElement('div');
+  stage.className = 'logo3d-stage';
+  stage.style.animationDelay = `-${(Math.random()*6).toFixed(2)}s`;
+  stage.style.animationDuration = `${(9 + Math.random()*4).toFixed(2)}s`;
+  for(let i=0;i<LAYERS;i++){
+    const layer = document.createElement('div');
+    layer.className = 'logo3d-layer' + (i === LAYERS-1 ? ' is-front' : '');
+    const z = (i * 1.6).toFixed(1);
+    const brightness = (0.4 + (i/(LAYERS-1)) * 0.75).toFixed(2);
+    layer.style.transform = `translateZ(${z}px)`;
+    layer.style.filter = `brightness(${brightness})`;
+    layer.innerHTML = svg;
+    stage.appendChild(layer);
+  }
+  el.appendChild(stage);
+}
+document.querySelectorAll('.logo3d').forEach(buildLogo3D);
+
+/* ============ How It Works accordion ============ */
+function toggleHow(btn){
+  const wrap = btn.nextElementSibling;
+  const isOpen = wrap.classList.toggle('open');
+  btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  btn.childNodes[0].textContent = isOpen ? 'Hide Process ' : 'How It Works ';
+}
+
+/* ============ sub-nav active state on scroll ============ */
+(function(){
+  const links = document.querySelectorAll('.subnav a');
+  const targets = ['encryption','hashing'].map(id=>document.getElementById(id));
+  const obs = new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting){
+        links.forEach(a=>a.classList.remove('active'));
+        const link = document.querySelector(`.subnav a[href="#${entry.target.id}"]`);
+        if(link) link.classList.add('active');
+      }
+    });
+  }, {rootMargin:'-40% 0px -50% 0px'});
+  targets.forEach(t=> t && obs.observe(t));
+})();
+
+/* ============ 3D tilt + cursor spotlight for tool cards ============ */
+document.querySelectorAll('.tool-card').forEach(card=>{
+  card.addEventListener('mousemove', e=>{
+    const r = card.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const cx = x / r.width - 0.5, cy = y / r.height - 0.5;
+    card.style.transform = `rotateY(${cx*10}deg) rotateX(${-cy*10}deg) translateY(-4px)`;
+    card.style.setProperty('--mx', `${x}px`);
+    card.style.setProperty('--my', `${y}px`);
+  });
+  card.addEventListener('mouseleave', ()=>{
+    card.style.transform = 'rotateY(0deg) rotateX(0deg) translateY(0)';
+  });
+});
+
+/* ============ Matrix rain background on hero ============ */
+(function(){
+  const canvas = document.getElementById('matrix');
+  const ctx = canvas.getContext('2d');
+  let w,h,cols,drops;
+  const chars = '01アイウエオカキクケコ0123456789ABCDEF#$%&';
+  function resize(){
+    w = canvas.width = canvas.offsetWidth;
+    h = canvas.height = canvas.offsetHeight;
+    cols = Math.floor(w/18);
+    drops = new Array(cols).fill(0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function draw(){
+    ctx.fillStyle = 'rgba(5,7,13,0.12)';
+    ctx.fillRect(0,0,w,h);
+    ctx.font = '15px monospace';
+    for(let i=0;i<cols;i++){
+      const t = chars[Math.floor(Math.random()*chars.length)];
+      const x = i*18;
+      const y = drops[i]*18;
+      ctx.fillStyle = Math.random()>0.93 ? '#ff2e6e' : '#00e5ff';
+      ctx.fillText(t, x, y);
+      if(y > h && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    }
+    if(!reduced) requestAnimationFrame(draw);
+  }
+  if(!reduced){ requestAnimationFrame(draw); }
+  else { ctx.fillStyle = 'rgba(5,7,13,1)'; ctx.fillRect(0,0,w,h); }
+})();
+
+/* ============ helpers ============ */
+function setOut(id, text){
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.remove('empty');
+}
+function copyOut(id){
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.textContent).then(()=>{
+    const old = el.textContent;
+    el.textContent = 'Copied to clipboard ✓';
+    setTimeout(()=>{ el.textContent = old; }, 900);
+  });
+}
+
+/* ============ Caesar Cipher ============ */
+function caesarShift(str, shift){
+  shift = ((shift % 26) + 26) % 26;
+  return str.replace(/[a-zA-Z]/g, ch=>{
+    const base = ch <= 'Z' ? 65 : 97;
+    return String.fromCharCode((ch.charCodeAt(0) - base + shift) % 26 + base);
+  });
+}
+function runCaesar(mode){
+  const text = document.getElementById('c1-text').value;
+  let key = parseInt(document.getElementById('c1-key').value, 10);
+  if(isNaN(key)) key = 0;
+  const result = mode === 'enc' ? caesarShift(text, key) : caesarShift(text, -key);
+  setOut('c1-out', result);
+}
+
+/* ============ Vigenere Cipher ============ */
+function vigenere(str, key, decrypt){
+  key = key.replace(/[^a-zA-Z]/g,'');
+  if(!key) key = 'A';
+  let ki = 0;
+  return str.replace(/[a-zA-Z]/g, ch=>{
+    const base = ch <= 'Z' ? 65 : 97;
+    const kch = key[ki % key.length].toUpperCase();
+    let shift = kch.charCodeAt(0) - 65;
+    if(decrypt) shift = -shift;
+    ki++;
+    return String.fromCharCode(((ch.charCodeAt(0) - base + shift) % 26 + 26) % 26 + base);
+  });
+}
+function runVigenere(mode){
+  const text = document.getElementById('c2-text').value;
+  const key = document.getElementById('c2-key').value;
+  setOut('c2-out', vigenere(text, key, mode === 'dec'));
+}
+
+/* ============ AES-256-GCM (Web Crypto API) ============ */
+async function deriveAesKey(passphrase, salt){
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt, iterations:150000, hash:'SHA-256' },
+    baseKey,
+    { name:'AES-GCM', length:256 },
+    false,
+    ['encrypt','decrypt']
+  );
+}
+function buf2b64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function b642buf(b64){ return Uint8Array.from(atob(b64), c=>c.charCodeAt(0)); }
+
+async function runAES(mode){
+  const outId = 'c3-out';
+  const passphrase = document.getElementById('c3-key').value || 'password';
+  try{
+    if(mode === 'enc'){
+      const text = document.getElementById('c3-text').value;
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveAesKey(passphrase, salt);
+      const cipherBuf = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(text));
+      const packaged = buf2b64(salt) + '.' + buf2b64(iv) + '.' + buf2b64(cipherBuf);
+      setOut(outId, packaged);
+    } else {
+      const packaged = document.getElementById(outId).textContent;
+      const parts = packaged.split('.');
+      if(parts.length !== 3){ setOut(outId, 'Encrypt something first, then decrypt.'); return; }
+      const salt = b642buf(parts[0]), iv = b642buf(parts[1]), data = b642buf(parts[2]);
+      const key = await deriveAesKey(passphrase, salt);
+      const plainBuf = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, data);
+      setOut(outId, new TextDecoder().decode(plainBuf));
+    }
+  } catch(err){
+    setOut(outId, 'Decryption failed — wrong passphrase or corrupted data.');
+  }
+}
+
+/* ============ SHA-256 (Web Crypto API) ============ */
+async function runSHA256(){
+  const text = document.getElementById('h1-text').value;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const hex = Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  setOut('h1-out', hex);
+}
+
+/* ============ MD5 (pure JS implementation) ============ */
+function md5(input){
+  function rotl(x,c){ return (x<<c)|(x>>>(32-c)); }
+  function toBytesUTF8(str){ return new TextEncoder().encode(str); }
+  const s = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+             5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+             4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+             6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K = new Uint32Array(64);
+  for(let i=0;i<64;i++){ K[i] = Math.floor(Math.abs(Math.sin(i+1)) * 4294967296); }
+
+  const msg = toBytesUTF8(input);
+  const bitLen = msg.length * 8;
+  let withOne = new Uint8Array(((msg.length + 8) >> 6 << 6) + 64);
+  withOne.set(msg);
+  withOne[msg.length] = 0x80;
+  const dv = new DataView(withOne.buffer);
+  dv.setUint32(withOne.length - 8, bitLen >>> 0, true);
+  dv.setUint32(withOne.length - 4, Math.floor(bitLen / 4294967296), true);
+
+  let a0=0x67452301, b0=0xefcdab89, c0=0x98badcfe, d0=0x10325476;
+
+  for(let chunk=0; chunk<withOne.length; chunk+=64){
+    const M = new Uint32Array(16);
+    for(let i=0;i<16;i++){ M[i] = dv.getUint32(chunk + i*4, true); }
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){
+      let F,g;
+      if(i<16){ F=(B&C)|(~B&D); g=i; }
+      else if(i<32){ F=(D&B)|(~D&C); g=(5*i+1)%16; }
+      else if(i<48){ F=B^C^D; g=(3*i+5)%16; }
+      else{ F=C^(B|~D); g=(7*i)%16; }
+      F = (F + A + K[i] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      B = (B + rotl(F, s[i])) >>> 0;
+    }
+    a0 = (a0+A)>>>0; b0=(b0+B)>>>0; c0=(c0+C)>>>0; d0=(d0+D)>>>0;
+  }
+
+  function toHexLE(n){
+    let bytes = [n&0xff,(n>>>8)&0xff,(n>>>16)&0xff,(n>>>24)&0xff];
+    return bytes.map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  return toHexLE(a0)+toHexLE(b0)+toHexLE(c0)+toHexLE(d0);
+}
+function runMD5(){
+  const text = document.getElementById('h2-text').value;
+  setOut('h2-out', md5(text));
+}
+
+/* run a default demo on load so the vault feels alive */
+window.addEventListener('load', ()=>{
+  runCaesar('enc'); runVigenere('enc'); runSHA256(); runMD5();
+});
+</script>
+</body>
+</html>
